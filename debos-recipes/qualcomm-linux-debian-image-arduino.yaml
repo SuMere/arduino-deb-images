@@ -2,7 +2,7 @@
 {{- $rootsize := or .rootsize "4GiB" }}
 {{- $homesize := or .homesize "1GiB" }}
 {{- $imagetype := or .imagetype "ufs" }}
-{{- $image := printf "disk-%s.img" $imagetype }}
+{{- $image := printf "disk-s" $imagetype }}
 {{- $includecontainers := or .includecontainers "false" }}
 {{- $targetboard := or .targetboard "none" }}
 
@@ -23,36 +23,25 @@ actions:
       echo "{{ $dtb }}" >/etc/kernel/devicetree
 {{- end }}
 
-  - action: image-standalone-partitions
+  # XXX these kernel options might be specific to a kernel version or board
+  - action: filesystem-deploy
+    description: Deploy root filesystem to mounted image
+    setup-fstab: true
+    append-kernel-cmdline: pcie_aspm.policy=performance clk_ignore_unused pd_ignore_unused audit=0 deferred_probe_timeout=30
+
+  - action: image-filesystem
     description: Create standalone partitions and mount them
-    imagebasename: {{ $image }}
-    partitions:
+    images:
       - name: esp
         partlabel: ESP
+        destination: {{ $image }}1
         flags: [ boot, esp ]
         # EFI System Partition
         parttype: c12a7328-f81f-11d2-ba4b-00a0c93ec93b
         fs: vfat
         size: 512MB
         fsck: true
-      - name: root
-        # Root Partition (64-bit ARM/AArch64)
-        parttype: b921b045-1df0-41c3-af44-4c6f280d3fae
-        fs: ext4
-        size: {{ $rootsize }}
-        fsck: true
-{{- if eq $targetboard "unoq" }}
-      - name: home
-        # Linux home partition
-        parttype: 933ac7e1-2eb4-4f13-bf2c-170d0f8b3d7e
-        fsuuid: 66f6d9a8-6ce3-46f6-b679-a1a1d991ba19
-        fs: ext4
-        size: {{ $homesize }}
-        fsck: true
-{{- end }}
-    mountpoints:
-      - mountpoint: /boot/efi/
-        partition: esp
+        mountpoint: /boot/efi
         options:
           - nosuid
           - nodev
@@ -65,18 +54,25 @@ actions:
           - iocharset=iso8859-1
           - shortname=mixed
           - errors=remount-ro
+      - name: root
+        destination: {{ $image }}2
+        # Root Partition (64-bit ARM/AArch64)
+        parttype: b921b045-1df0-41c3-af44-4c6f280d3fae
+        fs: ext4
+        size: {{ $rootsize }}
+        fsck: true
+        mountpoint: /
 {{- if eq $targetboard "unoq" }}
-      - mountpoint: /home/arduino/
-        partition: home
+      - name: home
+        destination: {{ $image }}3
+        # Linux home partition
+        parttype: 933ac7e1-2eb4-4f13-bf2c-170d0f8b3d7e
+        fsuuid: 66f6d9a8-6ce3-46f6-b679-a1a1d991ba19
+        fs: ext4
+        size: {{ $homesize }}
+        fsck: true
+        mountpoint: /home/arduino/
 {{- end }}
-      - mountpoint: /
-        partition: root
-
-  # XXX these kernel options might be specific to a kernel version or board
-  - action: filesystem-deploy
-    description: Deploy root filesystem to mounted image
-    setup-fstab: true
-    append-kernel-cmdline: pcie_aspm.policy=performance clk_ignore_unused pd_ignore_unused audit=0 deferred_probe_timeout=30
 
   - action: apt
     description: Make system bootable with systemd-boot

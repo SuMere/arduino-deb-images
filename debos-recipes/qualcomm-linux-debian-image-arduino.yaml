@@ -2,7 +2,7 @@
 {{- $rootsize := or .rootsize "4GiB" }}
 {{- $homesize := or .homesize "1GiB" }}
 {{- $imagetype := or .imagetype "ufs" }}
-{{- $image := printf "disk-s" $imagetype }}
+{{- $image := printf "disk-%s.img" $imagetype }}
 {{- $includecontainers := or .includecontainers "false" }}
 {{- $targetboard := or .targetboard "none" }}
 

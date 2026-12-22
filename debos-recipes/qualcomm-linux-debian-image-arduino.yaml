@@ -7,6 +7,7 @@
 {{- $targetboard := or .targetboard "none" }}
 
 architecture: arm64
+sectorsize: {{if eq $imagetype "ufs"}}4096{{else}}512{{end}}
 
 actions:
   - action: unpack

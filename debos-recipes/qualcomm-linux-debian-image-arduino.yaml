@@ -39,6 +39,26 @@ actions:
       # Depends on grub packages
       - shim-signed-
 
+  # /boot/efi isn't mounted while building, so the package hooks skip the ESP;
+  # install the boot loader and kernels explicitly
+  - action: run
+    description: Install systemd-boot and the kernel into the ESP
+    chroot: true
+    command: |
+      set -eux
+      esp="$(mktemp -d)"
+      mount -t tmpfs tmpfs "$esp"
+      export SYSTEMD_ESP_PATH="$esp"
+      bootctl install --no-variables --entry-token=os-id --make-entry-directory=yes --random-seed=no
+      for kernel in /boot/vmlinuz-*; do
+        version="${kernel#/boot/vmlinuz-}"
+        kernel-install add "$version" "$kernel" "/boot/initrd.img-$version"
+      done
+      mkdir -p /boot/efi
+      cp -r "$esp"/. /boot/efi/
+      umount "$esp"
+      rmdir "$esp"
+
   # this is to provide an updated copy of DTBs from the OS to U-Boot, notably
   # on RB1
   - action: run
